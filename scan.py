@@ -119,22 +119,27 @@ def main():
     token = os.environ.get('TG_TOKEN', '')
     chat_id = os.environ.get('TG_CHAT_ID', '601287447')
     job = os.environ.get('JOB_ID', '?')
+    deadline = time.time() + int(os.environ.get('SCAN_SECONDS', '270'))
     hits = 0
-    for _ in range(8):
-        email = gen_email()
-        try:
-            r = requests.get(URL, params={'email': email}, headers=HEADERS, timeout=6)
-        except requests.RequestException:
-            continue
-        if r.status_code == 429:
-            print(f"job={job} 429 rate-limited", flush=True)
-            break
-        if r.status_code == 200 and '"taken":true' in r.text:
-            hits += 1
-            print(f"job={job} [+] HIT: {email}", flush=True)
-            if token:
-                send_tg(email, token, chat_id)
-        time.sleep(0.4)
+    while time.time() < deadline:
+        blocked = False
+        for _ in range(8):
+            email = gen_email()
+            try:
+                r = requests.get(URL, params={'email': email}, headers=HEADERS, timeout=6)
+            except requests.RequestException:
+                continue
+            if r.status_code == 429:
+                print(f"job={job} 429 rate-limited", flush=True)
+                blocked = True
+                break
+            if r.status_code == 200 and '"taken":true' in r.text:
+                hits += 1
+                print(f"job={job} [+] HIT: {email}", flush=True)
+                if token:
+                    send_tg(email, token, chat_id)
+            time.sleep(0.4)
+        time.sleep(75 if blocked else 45)
     print(f"job={job} done hits={hits}", flush=True)
 
 
