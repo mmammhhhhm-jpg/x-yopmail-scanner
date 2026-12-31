@@ -115,16 +115,70 @@ def send_tg(email, token, chat_id):
     )
 
 
+def seen_url():
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    return f"https://api.github.com/repos/{repo}/contents/seen.txt"
+
+
+def gh_headers():
+    return {
+        'Authorization': f"Bearer {os.environ.get('GITHUB_TOKEN', '')}",
+        'Accept': 'application/vnd.github+json',
+    }
+
+
+def fetch_seen():
+    try:
+        r = requests.get(seen_url(), headers=gh_headers(), timeout=8)
+        if r.status_code == 200:
+            import base64
+            data = r.json()
+            text = base64.b64decode(data['content']).decode('utf-8', 'ignore')
+            return set(line.strip() for line in text.splitlines() if line.strip()), data['sha']
+    except (requests.RequestException, KeyError, ValueError):
+        pass
+    return set(), None
+
+
+def record_seen(email, known):
+    import base64
+    for attempt in range(5):
+        try:
+            current, sha = fetch_seen()
+            if email in current:
+                return True
+            lines = sorted(current | {email})
+            payload = {
+                'message': f"seen: {email}",
+                'content': base64.b64encode(('\n'.join(lines) + '\n').encode()).decode(),
+            }
+            if sha:
+                payload['sha'] = sha
+            r = requests.put(seen_url(), headers=gh_headers(), json=payload, timeout=10)
+            if r.status_code in (200, 201):
+                known.add(email)
+                return True
+        except (requests.RequestException, KeyError, ValueError):
+            pass
+        time.sleep(0.4 * (attempt + 1))
+    return False
+
+
 def main():
     token = os.environ.get('TG_TOKEN', '')
     chat_id = os.environ.get('TG_CHAT_ID', '601287447')
     job = os.environ.get('JOB_ID', '?')
     deadline = time.time() + int(os.environ.get('SCAN_SECONDS', '270'))
+    checked = set()
+    seen_hits, _ = fetch_seen()
     hits = 0
     while time.time() < deadline:
         blocked = False
         for _ in range(8):
             email = gen_email()
+            if email in checked or email in seen_hits:
+                continue
+            checked.add(email)
             try:
                 r = requests.get(URL, params={'email': email}, headers=HEADERS, timeout=6)
             except requests.RequestException:
@@ -134,10 +188,11 @@ def main():
                 blocked = True
                 break
             if r.status_code == 200 and '"taken":true' in r.text:
-                hits += 1
-                print(f"job={job} [+] HIT: {email}", flush=True)
-                if token:
-                    send_tg(email, token, chat_id)
+                if record_seen(email, seen_hits):
+                    hits += 1
+                    print(f"job={job} [+] HIT: {email}", flush=True)
+                    if token:
+                        send_tg(email, token, chat_id)
             time.sleep(0.4)
         time.sleep(75 if blocked else 45)
     print(f"job={job} done hits={hits}", flush=True)
