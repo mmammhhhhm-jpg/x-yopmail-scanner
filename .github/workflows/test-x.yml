@@ -26,3 +26,28 @@ jobs:
           PY
         env:
           JOB_ID: ${{ matrix.i }}
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify X headers and Telegram delivery
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, requests
+          r = requests.get(
+              "https://api.x.com/i/users/email_available.json",
+              params={"email": "ahmed@yopmail.com"},
+              headers={"origin": "https://x.com", "referer": "https://x.com/", "user-agent": "Mozilla/5.0"},
+              timeout=8,
+          )
+          print("X real check:", r.status_code, r.text[:120])
+          print("X headers:", {k: v for k, v in r.headers.items() if k.lower() in ("server", "cf-ray", "content-type", "date")})
+          t = requests.get(
+              f"https://api.telegram.org/bot{os.environ['TG_TOKEN']}/sendMessage",
+              params={"chat_id": os.environ["TG_CHAT_ID"], "text": "VERIFY: GitHub Actions -> Telegram OK"},
+              timeout=8,
+          )
+          print("TG response:", t.status_code, t.text[:120])
+          PY
