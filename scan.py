@@ -1,6 +1,8 @@
+import json
 import os
 import random
 import time
+from pathlib import Path
 
 import requests
 
@@ -18,13 +20,39 @@ def gen_email():
     return ''.join(random.choice(chars) for _ in range(random.choice([3, 4]))) + '@yopmail.com' 
 
 
-def send_tg(email, token, chat_id):
-    msg = f"TWITTER SCANNER\nEMAIL: {email}\nBY: @EETTI2 ~ https://t.me/Python_pyyf"
-    requests.get(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        params={'chat_id': chat_id, 'text': msg},
-        timeout=5,
-    )
+def load_config():
+    cfg = {'channel': '', 'mode': 'private'}
+    try:
+        loaded = json.loads(Path(__file__).with_name('config.json').read_text(encoding='utf-8'))
+        if isinstance(loaded, dict):
+            cfg['channel'] = str(loaded.get('channel', '')).strip()
+            if loaded.get('mode') in ('private', 'channel', 'both'):
+                cfg['mode'] = loaded['mode']
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def send_tg(email, token, chat_id, cfg=None):
+    cfg = cfg or load_config()
+    text = f"New X account hint\nEmail : `{email}`\n\nCopy: `{email}`"
+    keyboard = {'inline_keyboard': [[
+        {'text': '➕ إضافة قناة', 'url': 'https://t.me/HintsXBot', 'style': 'success'},
+    ]]}
+    targets = []
+    if cfg['mode'] in ('private', 'both'):
+        targets.append(str(chat_id))
+    if cfg['mode'] in ('channel', 'both') and cfg['channel']:
+        targets.append(cfg['channel'])
+    for target in dict.fromkeys(targets):
+        try:
+            requests.post(
+                f'https://api.telegram.org/bot{token}/sendMessage',
+                json={'chat_id': target, 'text': text, 'parse_mode': 'Markdown', 'reply_markup': keyboard},
+                timeout=5,
+            )
+        except requests.RequestException:
+            pass
 
 
 def seen_url():
@@ -79,6 +107,7 @@ def record_seen(email, known):
 def main():
     token = os.environ.get('TG_TOKEN', '')
     chat_id = os.environ.get('TG_CHAT_ID', '601287447')
+    cfg = load_config()
     job = os.environ.get('JOB_ID', '?')
     deadline = time.time() + int(os.environ.get('SCAN_SECONDS', '270'))
     checked = set()
@@ -102,7 +131,7 @@ def main():
                 if record_seen(email, seen_hits):
                     hits += 1
                     if token:
-                        send_tg(email, token, chat_id)
+                        send_tg(email, token, chat_id, cfg)
             time.sleep(0.4)
 
 
