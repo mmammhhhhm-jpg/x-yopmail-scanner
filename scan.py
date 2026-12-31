@@ -172,8 +172,8 @@ def main():
     checked = set()
     seen_hits, _ = fetch_seen()
     hits = 0
-    while time.time() < deadline:
-        blocked = False
+    blocked = False
+    while time.time() < deadline and not blocked:
         for _ in range(8):
             email = gen_email()
             if email in checked or email in seen_hits:
@@ -194,7 +194,6 @@ def main():
                     if token:
                         send_tg(email, token, chat_id)
             time.sleep(0.4)
-        time.sleep(75 if blocked else 45)
     print(f"job={job} done hits={hits}", flush=True)
 
 
