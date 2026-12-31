@@ -1,0 +1,28 @@
+name: Test X egress
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Probe X endpoint
+        run: |
+          python3 - <<'PY'
+          import os, requests
+          i = os.environ["JOB_ID"]
+          r = requests.get(
+              "https://api.x.com/i/users/email_available.json",
+              params={"email": f"probe{i}9241@yopmail.com"},
+              headers={"origin": "https://x.com", "referer": "https://x.com/", "user-agent": "Mozilla/5.0"},
+              timeout=8,
+          )
+          print(f"runner={i} http={r.status_code} body={r.text[:90]}")
+          PY
+        env:
+          JOB_ID: ${{ matrix.i }}
