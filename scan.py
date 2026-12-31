@@ -1,6 +1,7 @@
 import json
 import os
 import random
+import re
 import time
 from pathlib import Path
 
@@ -33,9 +34,36 @@ def load_config():
     return cfg
 
 
+def inbox_summary(email):
+    login = email.split('@')[0]
+    try:
+        r = requests.get(f'https://r.jina.ai/https://yopmail.com/en/?{login}', timeout=10)
+        if r.status_code != 200:
+            return []
+        text = r.text
+        if 'Markdown Content:' in text:
+            text = text.split('Markdown Content:', 1)[1]
+        if 'New message Refresh' in text:
+            text = text.split('New message Refresh', 1)[1]
+        if 'Previous page' in text:
+            text = text.split('Previous page', 1)[0]
+        counts = {}
+        for line in text.splitlines():
+            m = re.match(r'^\s*\d{1,2}:\d{2}\s+(.+)$', line)
+            if m:
+                name = m.group(1).replace('**', '').strip()
+                counts[name] = counts.get(name, 0) + 1
+        return list(counts.items())
+    except requests.RequestException:
+        return []
+
+
 def send_tg(email, token, chat_id, cfg=None):
     cfg = cfg or load_config()
     text = f"New X account hint\nEmail : `{email}`\n\nCopy: `{email}`"
+    summary = inbox_summary(email)
+    if summary:
+        text += '\n' + '\n'.join(f'{name} — {count}' for name, count in summary)
     keyboard = {'inline_keyboard': [[
         {'text': '➕ إضافة قناة', 'url': 'https://t.me/HintsXBot', 'style': 'success'},
     ]]}
