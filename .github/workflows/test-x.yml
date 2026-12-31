@@ -51,3 +51,13 @@ jobs:
           )
           print("TG response:", t.status_code, t.text[:120])
           PY
+  verify-cf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Cloudflare Worker
+        run: |
+          python3 - <<'PY'
+          import requests
+          r = requests.get("https://x-yopmail-cf.x-scanner-9241.workers.dev", timeout=25)
+          print("CF worker:", r.status_code, r.text[:300])
+          PY
