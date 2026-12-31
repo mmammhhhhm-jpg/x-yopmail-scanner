@@ -44,11 +44,15 @@ def send_tg(email, token, chat_id, cfg=None):
         targets.append(str(chat_id))
     if cfg['mode'] in ('channel', 'both') and cfg['channel']:
         targets.append(cfg['channel'])
+    owner = str(chat_id)
     for target in dict.fromkeys(targets):
+        payload = {'chat_id': target, 'text': text, 'parse_mode': 'Markdown'}
+        if str(target) == owner:
+            payload['reply_markup'] = keyboard
         try:
             requests.post(
                 f'https://api.telegram.org/bot{token}/sendMessage',
-                json={'chat_id': target, 'text': text, 'parse_mode': 'Markdown', 'reply_markup': keyboard},
+                json=payload,
                 timeout=5,
             )
         except requests.RequestException:
