@@ -37,7 +37,7 @@ def load_config():
 def inbox_summary(email):
     login = email.split('@')[0]
     try:
-        r = requests.get(f'https://r.jina.ai/https://yopmail.com/en/?{login}', timeout=10)
+        r = requests.get(f'https://r.jina.ai/https://yopmail.com/en/?{login}', headers={'x-no-cache': 'true'}, timeout=10)
         if r.status_code != 200:
             return []
         text = r.text
